@@ -1,0 +1,59 @@
+Name: Aditi Sharma
+B.Tech in Artificial Intelligence and Data Science, 1 year experience.
+Skills: Python, SQL, Machine Learning, Pandas, Scikit-learn, Statistics.
+Project: House Price Prediction using Machine Learning and Pandas.
+###
+Name: Rohan Verma
+B.E. Computer Science Engineering, 2 years experience.
+Skills: SQL, Excel, Power BI, Python, Data Visualization.
+Project: Sales Dashboard using Power BI and Excel.
+###
+Name: Karthik Iyer
+B.Tech IT, 2 years experience.
+Skills: Java, OOP, DSA, Git, SQL, Spring Boot.
+Project: Inventory Management System using Java and DSA.
+###
+Name: Priya Nair
+B.Tech Computer Science, 1 year experience.
+Skills: HTML, CSS, JavaScript, React, Node.js, MongoDB, Express.
+Project: Full Stack E-commerce App using React and MongoDB.
+###
+Name: Sanjay Menon
+B.Tech AI & DS, 0 years experience.
+Skills: Python, ML, Pandas, NumPy, Statistics, Scikit-learn.
+Project: Customer Churn Prediction using Machine Learning.
+###
+Name: Divya Krishnan
+B.Sc Computer Science, 3 years experience.
+Skills: SQL, Java, DSA, OOP, Git, JUnit.
+Project: Library Management System in Java.
+###
+Name: Farhan Ali
+B.Tech IT, 1 year experience.
+Skills: Excel, SQL, Power BI, Statistics, Python basics.
+Project: Regional Sales Analysis using Excel and Power BI.
+###
+Name: Meera Pillai
+B.Tech CSE, 0 years experience.
+Skills: HTML, CSS, JS, React, Node, MongoDB.
+Project: Portfolio Website and Task Manager App using React.
+###
+Name: Arjun Reddy
+Diploma in Mechanical Engineering, 2 years experience.
+Skills: AutoCAD, SolidWorks, Excel.
+Project: Machine Design project for automotive parts.
+###
+Name: Neha Gupta
+B.Tech Computer Science, 4 years experience.
+Skills: Python, Machine Learning, Deep Learning, TensorFlow, Statistics, Pandas, SQL.
+Project: Fraud Detection System using Deep Learning models.
+###
+Name: Vikram Singh
+B.E. Electronics, 1 year experience.
+Skills: Java, SQL, basic DSA, Git.
+Project: Student Result Portal using Java and MySQL.
+###
+Name: Ishita Rao
+B.Tech AI and Data Science, 2 years experience.
+Skills: SQL, Power BI, Excel, Python, Machine Learning, Statistics.
+Project: Marketing Analytics Dashboard using Power BI and SQL.

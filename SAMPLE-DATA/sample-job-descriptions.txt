@@ -1,0 +1,12 @@
+Data Scientist
+Python, SQL, Machine Learning, Statistics, Pandas, B.E./B.Tech in CSE, IT, AI & DS or related field, 0-2 years experience
+
+Data Analyst
+SQL, Excel, Power BI, Python, Statistics, B.E./B.Tech or related field, 0-2 years experience
+
+Java Developer
+Java, OOP, DSA, SQL, Git, B.E./B.Tech in CSE or IT, 1-3 years experience
+
+Full Stack Developer
+HTML, CSS, JavaScript, React, Node.js, MongoDB, B.E./B.Tech or related field, 0-2 years experience
+
