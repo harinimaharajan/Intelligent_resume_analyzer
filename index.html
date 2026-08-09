@@ -1,0 +1,1474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intelligent Resume Analyzer</title>
+<style>
+  /* No external font/CDN requests anywhere in this file — every rule below
+     resolves to fonts already installed on the OS, so the app renders
+     identically with zero internet connectivity, matching the "no external
+     packages/APIs" constraint end-to-end (UI included, not just the logic). */
+  :root{
+    --ink:#14181F;
+    --ink-soft:#5B6270;
+    --ink-faint:#8A90A0;
+    --paper:#F1EFE9;
+    --card:#FFFFFF;
+    --line:#DEDBD1;
+    --line-soft:#EAE7DE;
+    --match:#1F7A6C;
+    --match-bg:#E4F1EC;
+    --review:#B8823A;
+    --review-bg:#F6ECDA;
+    --low:#A83B3B;
+    --low-bg:#F5E5E2;
+    --info:#2A5C8A;
+    --info-bg:#E4EDF4;
+    --font-ui:'Segoe UI', 'Helvetica Neue', Arial, system-ui, sans-serif;
+    --font-mono:'Consolas', 'SFMono-Regular', Menlo, 'Courier New', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:var(--font-ui);
+    font-size:15px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--ink); color:var(--paper);}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    background:var(--ink);
+    color:var(--paper);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:14px 28px;
+    flex-wrap:wrap;
+    gap:12px;
+    border-bottom:3px solid var(--match);
+  }
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+  }
+  .brand-mark{
+    font-family:var(--font-mono);
+    font-weight:600;
+    font-size:11px;
+    letter-spacing:0.14em;
+    background:var(--match);
+    color:var(--ink);
+    padding:3px 7px;
+    border-radius:3px;
+  }
+  .brand-name{
+    font-weight:700;
+    font-size:17px;
+    letter-spacing:0.01em;
+  }
+  .nav{
+    display:flex;
+    gap:4px;
+    background:rgba(255,255,255,0.06);
+    padding:4px;
+    border-radius:8px;
+  }
+  .nav button{
+    font-family:var(--font-ui);
+    font-weight:600;
+    font-size:13px;
+    background:transparent;
+    color:var(--ink-faint);
+    border:none;
+    padding:8px 14px;
+    border-radius:6px;
+    cursor:pointer;
+    transition:background .15s, color .15s;
+  }
+  .nav button.active{
+    background:var(--paper);
+    color:var(--ink);
+  }
+  .nav button:not(.active):hover{
+    color:var(--paper);
+    background:rgba(255,255,255,0.08);
+  }
+  .offline-badge{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.04em;
+    color:#9FE3CD;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .offline-dot{
+    width:6px;height:6px;border-radius:50%;
+    background:#3FD8A6;
+    box-shadow:0 0 0 3px rgba(63,216,166,0.2);
+  }
+
+  /* ---------- layout ---------- */
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:32px 28px 80px;
+  }
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .page-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    margin-bottom:22px;
+    flex-wrap:wrap;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--ink-faint);
+    margin:0 0 6px;
+  }
+  h1{
+    font-size:26px;
+    margin:0;
+    font-weight:700;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--ink-soft);
+    font-size:14px;
+    margin-top:6px;
+    max-width:62ch;
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:22px;
+  }
+  .card + .card{margin-top:18px;}
+  .card-title{
+    font-weight:700;
+    font-size:15px;
+    margin:0 0 4px;
+  }
+  .card-note{
+    color:var(--ink-soft);
+    font-size:12.5px;
+    margin:0 0 16px;
+  }
+
+  label{
+    display:block;
+    font-weight:600;
+    font-size:12.5px;
+    letter-spacing:0.02em;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    text-transform:uppercase;
+  }
+  input[type=text], input[type=number], textarea{
+    width:100%;
+    font-family:var(--font-ui);
+    font-size:14px;
+    color:var(--ink);
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:7px;
+    padding:10px 12px;
+    resize:vertical;
+  }
+  input[type=text]:focus, input[type=number]:focus, textarea:focus{
+    outline:2px solid var(--match);
+    outline-offset:1px;
+    background:#fff;
+  }
+  textarea{font-family:var(--font-mono); font-size:13px; line-height:1.55;}
+  .field{margin-bottom:16px;}
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  @media (max-width:720px){.field-row{grid-template-columns:1fr;}}
+
+  .btn{
+    font-family:var(--font-ui);
+    font-weight:600;
+    font-size:13.5px;
+    border-radius:7px;
+    padding:10px 18px;
+    border:1px solid var(--ink);
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+    transition:transform .1s, opacity .1s;
+  }
+  .btn:hover{opacity:0.88;}
+  .btn:active{transform:scale(0.98);}
+  .btn.secondary{
+    background:transparent;
+    color:var(--ink);
+    border:1px solid var(--line);
+  }
+  .btn.secondary:hover{background:var(--line-soft); opacity:1;}
+  .btn.ghost{
+    background:transparent;
+    border:1px dashed var(--ink-faint);
+    color:var(--ink-soft);
+  }
+  .btn.danger{
+    background:transparent;
+    border:1px solid var(--low);
+    color:var(--low);
+    padding:6px 10px;
+    font-size:12px;
+  }
+  .btn.small{padding:6px 12px; font-size:12.5px;}
+  .btn:disabled{opacity:0.4; cursor:not-allowed;}
+  .btn-row{display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;}
+
+  .hint{font-size:12px; color:var(--ink-faint); margin-top:6px;}
+  .hint code{background:var(--line-soft); padding:1px 5px; border-radius:4px; font-family:var(--font-mono);}
+
+  /* ---------- role rows (multi-role) ---------- */
+  .role-block{
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:16px;
+    margin-bottom:12px;
+    background:var(--paper);
+    position:relative;
+  }
+  .role-block-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:12px;
+  }
+  .role-tag{
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--ink-faint);
+    letter-spacing:0.08em;
+  }
+
+  /* ---------- dashboard ---------- */
+  .stat-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(180px,1fr));
+    gap:14px;
+    margin-bottom:24px;
+  }
+  .stat-card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:18px;
+  }
+  .stat-num{
+    font-family:var(--font-mono);
+    font-size:28px;
+    font-weight:600;
+  }
+  .stat-label{
+    font-size:12px;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    margin-top:2px;
+  }
+  .opening-list{display:flex; flex-direction:column; gap:10px;}
+  .opening-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:14px 16px;
+    border:1px solid var(--line);
+    border-radius:8px;
+    background:var(--card);
+  }
+  .opening-title{font-weight:600; font-size:14.5px;}
+  .opening-count{font-family:var(--font-mono); font-size:12.5px; color:var(--ink-soft);}
+  .empty-state{
+    text-align:center;
+    padding:48px 20px;
+    color:var(--ink-soft);
+    border:1px dashed var(--line);
+    border-radius:10px;
+    font-size:14px;
+  }
+  .empty-state strong{display:block; color:var(--ink); margin-bottom:4px; font-size:15px;}
+
+  /* ---------- results table ---------- */
+  table{width:100%; border-collapse:collapse; margin-top:6px;}
+  th{
+    text-align:left;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-faint);
+    padding:8px 10px;
+    border-bottom:1px solid var(--line);
+  }
+  td{
+    padding:10px;
+    border-bottom:1px solid var(--line-soft);
+    font-size:13.5px;
+    vertical-align:middle;
+  }
+  tr.cand-row{cursor:pointer;}
+  tr.cand-row:hover{background:var(--line-soft);}
+  .rank-num{font-family:var(--font-mono); color:var(--ink-faint);}
+  .score-chip{
+    font-family:var(--font-mono);
+    font-weight:600;
+    font-size:13px;
+    padding:3px 9px;
+    border-radius:20px;
+    display:inline-block;
+  }
+  .status-pill{
+    font-size:11px;
+    font-weight:600;
+    padding:3px 9px;
+    border-radius:20px;
+    letter-spacing:0.02em;
+  }
+  .s-high{color:var(--match); background:var(--match-bg);}
+  .s-suit{color:var(--info); background:var(--info-bg);}
+  .s-review{color:var(--review); background:var(--review-bg);}
+  .s-low{color:var(--low); background:var(--low-bg);}
+  .dual-flag{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--review);
+    border:1px solid var(--review);
+    padding:1px 6px;
+    border-radius:10px;
+    margin-left:6px;
+  }
+
+  /* ---------- candidate detail ---------- */
+  .detail{
+    display:none;
+    background:var(--paper);
+  }
+  .detail.open{display:table-row;}
+  .detail-inner{padding:18px 22px 22px;}
+  .detail-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:22px;
+    margin-bottom:16px;
+  }
+  @media (max-width:720px){.detail-grid{grid-template-columns:1fr;}}
+  .skill-tag{
+    display:inline-block;
+    font-family:var(--font-mono);
+    font-size:12px;
+    padding:3px 9px;
+    border-radius:5px;
+    margin:2px 4px 2px 0;
+  }
+  .skill-yes{background:var(--match-bg); color:var(--match);}
+  .skill-no{background:var(--low-bg); color:var(--low);}
+  .check-row{display:flex; align-items:center; gap:8px; font-size:13.5px; margin-bottom:8px;}
+  .check-icon{font-family:var(--font-mono); font-weight:700; width:16px;}
+  .check-icon.yes{color:var(--match);}
+  .check-icon.no{color:var(--low);}
+  .recommend-box{
+    margin-top:10px;
+    padding:12px 14px;
+    border-radius:7px;
+    background:var(--info-bg);
+    border:1px solid #C6D9E8;
+    font-size:13px;
+    color:var(--info);
+    font-weight:600;
+  }
+  .role-scores{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+  }
+  .role-score-line{
+    display:flex;
+    justify-content:space-between;
+    padding:5px 0;
+    border-bottom:1px dashed var(--line);
+  }
+  .role-score-line.best{color:var(--match); font-weight:600;}
+
+  /* ---------- group headers (multi-role results) ---------- */
+  .group{margin-bottom:26px;}
+  .group-head{
+    display:flex;
+    align-items:baseline;
+    gap:10px;
+    margin-bottom:10px;
+    padding-bottom:8px;
+    border-bottom:2px solid var(--ink);
+  }
+  .group-head h3{margin:0; font-size:16px;}
+  .group-count{font-family:var(--font-mono); font-size:12px; color:var(--ink-faint);}
+  .group.unsuitable .group-head{border-color:var(--ink-faint);}
+  .group.unsuitable h3{color:var(--ink-soft);}
+
+  /* ---------- sort animation strip ---------- */
+  .sort-stage{
+    display:none;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--card);
+    padding:20px;
+    margin-bottom:22px;
+    overflow:hidden;
+  }
+  .sort-stage.active{display:block;}
+  .sort-stage-label{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--ink-faint);
+    margin-bottom:14px;
+  }
+  .sort-track{
+    position:relative;
+    height:110px;
+  }
+  .sort-columns{
+    display:flex;
+    justify-content:space-between;
+    position:absolute;
+    inset:0;
+    top:auto;
+    bottom:0;
+    height:36px;
+  }
+  .sort-col{
+    flex:1;
+    text-align:center;
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    color:var(--ink-faint);
+    border-top:2px solid var(--line);
+    padding-top:6px;
+    margin:0 4px;
+  }
+  .chip{
+    position:absolute;
+    top:0;
+    width:26px;
+    height:26px;
+    border-radius:6px;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:var(--font-mono);
+    font-size:11px;
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition:top 1.1s cubic-bezier(.2,.8,.2,1), left 1.1s cubic-bezier(.2,.8,.2,1), background .3s;
+  }
+
+  /* ---------- footer stat strip ---------- */
+  .run-stats{
+    margin-top:20px;
+    display:flex;
+    gap:22px;
+    flex-wrap:wrap;
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--ink-soft);
+    border-top:1px solid var(--line);
+    padding-top:14px;
+  }
+  .run-stats b{color:var(--match);}
+
+  .threshold-row{display:flex; align-items:center; gap:10px; margin-bottom:6px;}
+  .threshold-row input{width:90px;}
+
+  .toggle-scores-btn{
+    background:none; border:none; color:var(--info); font-family:var(--font-mono);
+    font-size:12px; cursor:pointer; text-decoration:underline; padding:0;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="brand-mark">IRA</span>
+    <span class="brand-name">Intelligent Resume Analyzer</span>
+  </div>
+  <div class="nav" id="mainNav">
+    <button data-view="dashboard" class="active">Dashboard</button>
+    <button data-view="single">Single-Role Screening</button>
+    <button data-view="multi">Multi-Role Classification</button>
+  </div>
+  <div class="offline-badge"><span class="offline-dot"></span>0 external API calls &middot; runs fully offline</div>
+</div>
+
+<div class="wrap">
+
+  <!-- ===================== DASHBOARD ===================== -->
+  <div class="view active" id="view-dashboard">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Recruiter Dashboard</p>
+        <h1>Job openings & candidate pools</h1>
+        <p class="sub">Rule-based scoring only &mdash; no external AI APIs, no model training, no internet dependency. Every match score below was computed locally in your browser.</p>
+      </div>
+    </div>
+
+    <div class="stat-grid" id="dashStats"></div>
+
+    <div class="card">
+      <p class="card-title">Job Openings</p>
+      <p class="card-note">Populated automatically once you run a Single-Role or Multi-Role analysis.</p>
+      <div id="openingList" class="opening-list"></div>
+    </div>
+  </div>
+
+  <!-- ===================== SINGLE ROLE ===================== -->
+  <div class="view" id="view-single">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Mode 1</p>
+        <h1>Single-Role Screening</h1>
+        <p class="sub">One job title, one JD, many resumes. Every resume is compared against this JD only.</p>
+      </div>
+      <button class="btn secondary small" id="loadSampleSingle">Load sample data</button>
+    </div>
+
+    <div class="card">
+      <p class="card-title">Job Details</p>
+      <p class="card-note">Paste the JD as a comma or line separated list &mdash; skills, education, and years of experience are auto-detected from it.</p>
+
+      <div class="field">
+        <label for="s-title">Job Title</label>
+        <input type="text" id="s-title" placeholder="e.g. Data Scientist">
+      </div>
+      <div class="field">
+        <label for="s-jd">Job Description</label>
+        <textarea id="s-jd" rows="3" placeholder="Python, SQL, Machine Learning, Statistics, Pandas, B.E./B.Tech, 0-2 years experience"></textarea>
+        <p class="hint">Auto-detected: skills, degree requirement, years of experience.</p>
+      </div>
+
+      <div class="field">
+        <label for="s-resumes">Candidate Resumes</label>
+        <textarea id="s-resumes" rows="10" placeholder="Paste one resume per block. Separate resumes with a line containing only ###
+
+Name: Aditi Sharma
+B.Tech Computer Science. 1 year experience.
+Skills: Python, SQL, Pandas, Machine Learning, Scikit-learn.
+Project: House Price Prediction using Machine Learning.
+###
+Name: ..."></textarea>
+        <p class="hint">Separate each resume with a line of just <code>###</code>. Or upload plain-text files below.</p>
+      </div>
+      <div class="field">
+        <label for="s-upload">Upload Resume Files (.txt)</label>
+        <input type="file" id="s-upload" multiple accept=".txt">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="s-threshold">Minimum Score for "Suitable"</label>
+          <input type="number" id="s-threshold" value="40" min="0" max="100">
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="analyzeSingle">Analyze &amp; Rank</button>
+        <button class="btn secondary" id="clearSingle">Clear</button>
+      </div>
+    </div>
+
+    <div id="singleResults"></div>
+  </div>
+
+  <!-- ===================== MULTI ROLE ===================== -->
+  <div class="view" id="view-multi">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">Mode 2</p>
+        <h1>Multi-Role Classification</h1>
+        <p class="sub">Multiple open roles, one mixed resume pool. Each resume is scored against every JD and filed under its strongest match.</p>
+      </div>
+      <button class="btn secondary small" id="loadSampleMulti">Load sample data</button>
+    </div>
+
+    <div class="card">
+      <p class="card-title">Job Roles</p>
+      <p class="card-note">Add as many roles as you're hiring for &mdash; the app doesn't hard-code any specific titles.</p>
+      <div id="roleBlocks"></div>
+      <button class="btn ghost small" id="addRole">+ Add Another Role</button>
+    </div>
+
+    <div class="card">
+      <p class="card-title">Mixed Candidate Pool</p>
+      <p class="card-note">These resumes are not pre-sorted &mdash; the app will figure out where each one fits.</p>
+      <div class="field">
+        <textarea id="m-resumes" rows="10" placeholder="Paste resumes here, separated by a line of just ###"></textarea>
+        <p class="hint">Separate each resume with a line of just <code>###</code>. Or upload plain-text files below.</p>
+      </div>
+      <div class="field">
+        <label for="m-upload">Upload Resume Files (.txt)</label>
+        <input type="file" id="m-upload" multiple accept=".txt">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="m-threshold">Minimum Score to Assign a Role</label>
+          <input type="number" id="m-threshold" value="40" min="0" max="100">
+          <p class="hint">Below this, a candidate goes to "Not Suitable for Current Openings" instead of being forced into a role.</p>
+        </div>
+        <div class="field">
+          <label for="m-dualgap">Dual-Fit Sensitivity (points)</label>
+          <input type="number" id="m-dualgap" value="8" min="1" max="30">
+          <p class="hint">If the top two role scores are this close, the candidate is flagged as a possible fit for both.</p>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="analyzeMulti">Classify &amp; Analyze</button>
+        <button class="btn secondary" id="clearMulti">Clear</button>
+      </div>
+    </div>
+
+    <div class="sort-stage" id="sortStage">
+      <p class="sort-stage-label">Sorting mixed pool into roles&hellip;</p>
+      <div class="sort-track" id="sortTrack">
+        <div class="sort-columns" id="sortColumns"></div>
+      </div>
+    </div>
+
+    <div id="multiResults"></div>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================================
+   INTELLIGENT RESUME ANALYZER
+   Pure rule-based scoring engine. No external APIs, no ML training,
+   no network calls of any kind for the analysis itself — everything
+   below runs synchronously in the browser.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. DOMAIN KNOWLEDGE: synonyms + education vocabulary
+   These are the only "smarts" the matcher has — small hand-built maps,
+   not a trained model. Keeping this centralized makes matching resilient
+   to real-world resume phrasing (e.g. "ML" vs "Machine Learning").
+--------------------------------------------------------------------- */
+const SYNONYMS = {
+  "ml":"machine learning", "dl":"deep learning", "ai":"artificial intelligence",
+  "nlp":"natural language processing", "cv":"computer vision",
+  "js":"javascript", "ts":"typescript", "py":"python",
+  "oop":"object oriented programming", "dsa":"data structures and algorithms",
+  "ds":"data structures", "db":"database", "dbms":"database management system",
+  "api":"application programming interface", "ui":"user interface", "ux":"user experience",
+  "react.js":"react", "reactjs":"react", "node.js":"node", "nodejs":"node",
+  "vue.js":"vue", "vuejs":"vue", "next.js":"next", "nextjs":"next",
+  "postgres":"postgresql", "mongo":"mongodb", "k8s":"kubernetes",
+  "aws":"amazon web services", "gcp":"google cloud platform",
+  "html5":"html", "css3":"css", "sklearn":"scikit-learn", "scikit learn":"scikit-learn",
+  "tf":"tensorflow", "pytorch":"pytorch", "np":"numpy", "pd":"pandas",
+  "oops":"object oriented programming", "rest api":"rest", "restful":"rest",
+  "ci/cd":"continuous integration continuous deployment", "cicd":"continuous integration continuous deployment",
+  "excel sheets":"excel", "ms excel":"excel", "powerbi":"power bi",
+  "git hub":"github", "vc":"version control", "oo":"object oriented"
+};
+
+const DEGREE_TOKENS = [
+  "b.e","be","b.tech","btech","bachelor of engineering","bachelor of technology",
+  "m.e","me","m.tech","mtech","master of engineering","master of technology",
+  "b.sc","bsc","m.sc","msc","bachelor of science","master of science",
+  "mca","bca","mba","b.com","bcom","m.com","mcom","phd","ph.d","doctorate",
+  "diploma","b.a","ba","m.a","ma"
+];
+
+const FIELD_TOKENS = [
+  "cse","computer science","it","information technology","ai","ai & ds","ai&ds",
+  "aids","data science","artificial intelligence","electronics","ece","eee",
+  "mechanical","civil","information science","software engineering"
+];
+
+/* ---------------------------------------------------------------------
+   2. TEXT UTILITIES
+--------------------------------------------------------------------- */
+function normalize(str){
+  return (str || "")
+    .toLowerCase()
+    .replace(/[’'`]/g,"")
+    .replace(/[^a-z0-9\.\+\#\-\s]/g," ")   // keep dots/plus/hash for tokens like c++, node.js
+    .replace(/\s+/g," ")
+    .trim();
+}
+
+// Build word-boundary regexes for every synonym once, then use them to
+// expand abbreviations found INSIDE a resume (e.g. "ML" -> "machine
+// learning") so matching works no matter which side used the shorthand.
+const SYNONYM_REGEXES = Object.keys(SYNONYMS).map(rawKey => {
+  const key = normalize(rawKey).replace(/\.$/,"");
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return { re: new RegExp("\\b" + escaped + "\\b", "g"), expansion: SYNONYMS[rawKey] };
+});
+
+function expandSynonyms(normText){
+  let out = normText;
+  SYNONYM_REGEXES.forEach(({re, expansion}) => { out = out.replace(re, expansion); });
+  return out;
+}
+
+function canonicalize(token){
+  // Only normalize + apply the synonym map. Deliberately NOT stemming/
+  // de-pluralizing here: many real skill names end in "s" (Pandas,
+  // Kubernetes, AWS, Statistics) and stripping it caused false "missing
+  // skill" results. Plural/singular tolerance is instead handled at
+  // match time in skillPresentInResume().
+  const t = normalize(token).replace(/\.$/,"");
+  if (SYNONYMS[t]) return SYNONYMS[t];
+  return t;
+}
+
+// Splits a raw JD string into candidate tokens (comma or newline separated)
+function splitTokens(raw){
+  return (raw || "")
+    .split(/[,\n]/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+const EXP_RANGE_RE = /(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/i;
+const EXP_PLUS_RE  = /(\d+(?:\.\d+)?)\s*\+\s*(?:years?|yrs?)/i;
+const EXP_SINGLE_RE= /(\d+(?:\.\d+)?)\s*(?:years?|yrs?)/i;
+
+function parseExperienceRequirement(token){
+  let m = token.match(EXP_RANGE_RE);
+  if (m) return {min:parseFloat(m[1]), max:parseFloat(m[2])};
+  m = token.match(EXP_PLUS_RE);
+  if (m) return {min:parseFloat(m[1]), max:null};
+  m = token.match(EXP_SINGLE_RE);
+  if (m) return {min:parseFloat(m[1]), max:null};
+  return null;
+}
+
+function looksLikeExperienceToken(token){
+  return /years?|yrs?/i.test(token) && /\d/.test(token);
+}
+
+// Vocabulary used to decide whether a comma-separated JD token that comes
+// right after a degree mention is still part of that same education clause
+// (e.g. the "IT" and "AI & DS or related field" pieces of
+// "B.Tech in CSE, IT, AI & DS or related field") rather than an unrelated skill.
+const CONNECTOR_WORDS = new Set(["or","and","in","related","field","of","other"]);
+const FIELD_WORD_SET = new Set();
+FIELD_TOKENS.forEach(f => normalize(f).split(/\s+/).forEach(w => w && FIELD_WORD_SET.add(w)));
+const DEGREE_WORD_SET = new Set();
+DEGREE_TOKENS.forEach(d => normalize(d).replace(/\./g,"").split(/\s+/).forEach(w => w && DEGREE_WORD_SET.add(w)));
+
+function isEducationContinuation(token){
+  const words = normalize(token).replace(/\./g,"").split(/\s+/).filter(Boolean);
+  if (!words.length) return false;
+  return words.every(w => CONNECTOR_WORDS.has(w) || FIELD_WORD_SET.has(w) || DEGREE_WORD_SET.has(w));
+}
+
+function looksLikeDegreeToken(token){
+  const t = normalize(token).replace(/\./g,"");
+  const words = t.split(/\s+/).filter(Boolean);
+  return DEGREE_TOKENS.some(d => {
+    const dFlat = d.replace(/\./g,"");
+    if (dFlat.includes(" ")) {
+      // multi-word phrase like "bachelor of engineering" — needs word-boundary match
+      const re = new RegExp("\\b" + dFlat.replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "\\b", "i");
+      return re.test(t);
+    }
+    // short abbreviations (be, me, ma, etc.) must match a WHOLE word,
+    // never a substring — otherwise "Machine Learning" false-matches "ma".
+    return words.includes(dFlat);
+  });
+}
+
+/* ---------------------------------------------------------------------
+   3. JD PARSER
+   Auto-classifies each comma/line-separated JD token into:
+   skills | education | experience requirement.
+   This mirrors how the sample JDs are written, e.g.:
+   "Python, SQL, Machine Learning, B.E./B.Tech, 0-2 years experience"
+--------------------------------------------------------------------- */
+function parseJD(rawTitle, rawJD){
+  const tokens = splitTokens(rawJD);
+  const skills = [];
+  const educationTokens = [];
+  let experience = null;
+  let inEducationBlock = false; // true right after we've seen a degree token
+
+  tokens.forEach(tok => {
+    if (looksLikeExperienceToken(tok)) {
+      const parsed = parseExperienceRequirement(tok);
+      if (parsed && !experience) experience = parsed;
+      inEducationBlock = false;
+      return;
+    }
+    if (!inEducationBlock && looksLikeDegreeToken(tok)) {
+      educationTokens.push(tok);
+      inEducationBlock = true;
+      return;
+    }
+    // A comma-separated JD often spells the education clause across several
+    // tokens, e.g. "B.Tech in CSE, IT, AI & DS or related field" — once we're
+    // inside that clause, keep absorbing tokens that are plausibly still
+    // part of it (field names / connector words), and only fall back to
+    // treating a token as a skill once it clearly isn't.
+    if (inEducationBlock && isEducationContinuation(tok)) {
+      educationTokens.push(tok);
+      return;
+    }
+    inEducationBlock = false;
+    skills.push(tok);
+  });
+
+  if (!experience) experience = {min:0, max:null}; // unspecified => no floor
+
+  return {
+    title: (rawTitle || "").trim() || "Untitled Role",
+    rawJD: rawJD,
+    skills: skills.map(s => ({raw:s, canon:canonicalize(s)})),
+    education: educationTokens.join(" / "),
+    experience
+  };
+}
+
+/* ---------------------------------------------------------------------
+   4. RESUME PARSER
+--------------------------------------------------------------------- */
+function parseResumeBlock(block, fallbackIndex){
+  const lines = block.split("\n").map(l => l.trim()).filter(Boolean);
+  let name = null;
+  const nameLine = lines.find(l => /^name\s*[:\-]/i.test(l));
+  if (nameLine) {
+    name = nameLine.replace(/^name\s*[:\-]\s*/i, "").trim();
+  } else if (lines.length) {
+    name = lines[0].replace(/^candidate\s*[:\-]?\s*/i,"").trim();
+  }
+  if (!name) name = "Candidate " + (fallbackIndex + 1);
+
+  const fullText = block;
+  const normText = normalize(fullText);
+  const expandedText = expandSynonyms(normText); // abbreviations expanded for matching
+
+  // experience: take the largest "N years" style number mentioned
+  let years = null;
+  const matches = [...fullText.matchAll(/(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)/gi)];
+  if (matches.length) {
+    years = Math.max(...matches.map(m => parseFloat(m[1])));
+  }
+
+  const hasProjectSection = /project/i.test(fullText);
+
+  return { name, rawText: fullText, normText, expandedText, years, hasProjectSection };
+}
+
+function splitResumePool(raw){
+  return raw
+    .split(/\n\s*#{3,}\s*\n|\r?\n---+\r?\n/g)
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map((block, i) => parseResumeBlock(block, i));
+}
+
+/* ---------------------------------------------------------------------
+   5. SCORING ENGINE
+--------------------------------------------------------------------- */
+function skillPresentInResume(skillCanon, resume){
+  if (!skillCanon) return false;
+  // word-boundary-ish containment on normalized text, tolerant of punctuation
+  // variants AND of a trailing s/es either side (e.g. JD says "Framework",
+  // resume says "Frameworks", or vice versa — "Statistics"/"Pandas" already
+  // end in s on both sides and still match fine).
+  const escaped = skillCanon.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp("(^|[^a-z0-9])" + escaped + "(es|s)?([^a-z0-9]|$)", "i");
+  return re.test(resume.expandedText);
+}
+
+function scoreEducation(jd, resume){
+  if (!jd.education) return 100; // not specified => don't penalize
+  const eduNorm = normalize(jd.education);
+  const wildcard = /related field|related/i.test(eduNorm);
+  const degreeReq = DEGREE_TOKENS.filter(d => wordBoundaryIncludes(eduNorm.replace(/\./g,""), d.replace(/\./g,"")));
+  const resumeNorm = resume.normText;
+
+  const resumeFlat = resumeNorm.replace(/\./g,"");
+  const resumeWords = resumeFlat.split(/\s+/);
+  const degreeMatch = degreeReq.length === 0
+    ? true
+    : degreeReq.some(d => {
+        const dFlat = d.replace(/\./g,"");
+        return dFlat.includes(" ") ? resumeFlat.includes(dFlat) : resumeWords.includes(dFlat);
+      });
+
+  if (!degreeMatch) return 0;
+  if (wildcard) return 100;
+
+  const fieldReq = FIELD_TOKENS.filter(f => wordBoundaryIncludes(eduNorm, f));
+  if (fieldReq.length === 0) return 100;
+  const fieldMatch = fieldReq.some(f => wordBoundaryIncludes(resumeNorm, f));
+  return fieldMatch ? 100 : 60; // right degree, unclear field => partial credit
+}
+
+// Substring check that respects word boundaries — plain .includes() lets
+// short tokens like "it" (Information Technology) false-match inside
+// ordinary words ("with", "credit", "circuit"), which would make the field
+// requirement pass for nearly every resume.
+function wordBoundaryIncludes(haystack, needle){
+  if (needle.includes(" ")) return haystack.includes(needle);
+  const re = new RegExp("\\b" + needle.replace(/[.*+?^${}()|[\]\\]/g,"\\$&") + "\\b", "i");
+  return re.test(haystack);
+}
+
+function scoreExperience(jd, resume){
+  const {min, max} = jd.experience;
+  if (resume.years === null) return {score:50, label:"Not specified"};
+  if (resume.years >= min && (max === null || resume.years <= max)) {
+    return {score:100, label:"Matched"};
+  }
+  if (max !== null && resume.years > max) {
+    return {score:85, label:"Above range (overqualified)"};
+  }
+  if (min === 0) return {score:100, label:"Matched"};
+  const ratio = Math.max(0, resume.years / min);
+  return {score: Math.round(Math.min(1,ratio)*100), label:"Below requirement"};
+}
+
+function scoreProjects(jd, resume, matchedSkills){
+  if (!resume.hasProjectSection) return 0;
+  if (matchedSkills.length === 0) return 30; // has a projects section, but nothing relevant found
+  // look for a line mentioning "project" that also contains a matched skill
+  const lines = resume.rawText.split("\n");
+  const projectLines = lines.filter(l => /project/i.test(l));
+  const relevant = projectLines.some(line => {
+    const ln = expandSynonyms(normalize(line));
+    return matchedSkills.some(s => wordBoundaryIncludes(ln, s.canon));
+  });
+  return relevant ? 100 : 55;
+}
+
+function scoreResumeAgainstJD(resume, jd, minSuitable){
+  const matched = [];
+  const missing = [];
+  jd.skills.forEach(s => {
+    if (skillPresentInResume(s.canon, resume)) matched.push(s);
+    else missing.push(s);
+  });
+  const skillScore = jd.skills.length ? (matched.length / jd.skills.length) * 100 : 100;
+  const eduScore = scoreEducation(jd, resume);
+  const exp = scoreExperience(jd, resume);
+  const projectScore = scoreProjects(jd, resume, matched);
+
+  const final = Math.round(
+    skillScore * 0.50 +
+    eduScore   * 0.20 +
+    exp.score  * 0.15 +
+    projectScore * 0.15
+  );
+
+  let status, statusClass;
+  if (final >= 80) { status = "Highly Suitable"; statusClass = "s-high"; }
+  else if (final >= 60) { status = "Suitable"; statusClass = "s-suit"; }
+  else if (final >= 40) { status = "Needs Review"; statusClass = "s-review"; }
+  else { status = "Low Match"; statusClass = "s-low"; }
+
+  return {
+    resume, jd, finalScore: final,
+    matchedSkills: matched, missingSkills: missing,
+    eduScore, eduMatch: eduScore >= 60,
+    expScore: exp.score, expLabel: exp.label, expMatch: exp.score >= 80,
+    projectScore, projectMatch: projectScore >= 55,
+    status, statusClass
+  };
+}
+
+function recommendationText(result, minSuitable){
+  if (result.finalScore >= 80) return "HIGH PRIORITY FOR RECRUITER REVIEW";
+  if (result.finalScore >= 60) return "Recommended for Recruiter Review";
+  if (result.finalScore >= minSuitable) return "Recommended for Recruiter Review (borderline — review manually)";
+  return "Not recommended to prioritize — recruiter discretion applies";
+}
+
+/* ---------------------------------------------------------------------
+   6. APP STATE + DASHBOARD
+--------------------------------------------------------------------- */
+const AppState = { openings: [] }; // [{title, count, mode}]
+
+function upsertOpening(title, count, mode){
+  const existing = AppState.openings.find(o => o.title.toLowerCase() === title.toLowerCase());
+  if (existing) { existing.count = count; existing.mode = mode; }
+  else AppState.openings.push({title, count, mode});
+  renderDashboard();
+}
+
+function renderDashboard(){
+  const statGrid = document.getElementById('dashStats');
+  const totalCandidates = AppState.openings.reduce((a,o)=>a+o.count,0);
+  statGrid.innerHTML = `
+    <div class="stat-card"><div class="stat-num">${AppState.openings.length}</div><div class="stat-label">Open Roles Tracked</div></div>
+    <div class="stat-card"><div class="stat-num">${totalCandidates}</div><div class="stat-label">Candidates Analyzed</div></div>
+    <div class="stat-card"><div class="stat-num">0</div><div class="stat-label">External API Calls</div></div>
+  `;
+  const list = document.getElementById('openingList');
+  if (!AppState.openings.length) {
+    list.innerHTML = `<div class="empty-state"><strong>No analysis run yet</strong>Run a Single-Role or Multi-Role analysis to populate this dashboard.</div>`;
+    return;
+  }
+  list.innerHTML = AppState.openings.map(o => `
+    <div class="opening-row">
+      <span class="opening-title">${escapeHtml(o.title)}</span>
+      <span class="opening-count">${o.count} Applicant${o.count===1?'':'s'} &middot; ${o.mode}</span>
+    </div>
+  `).join("");
+}
+
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------------------------------------------------------------------
+   7. NAVIGATION
+--------------------------------------------------------------------- */
+document.getElementById('mainNav').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-view]');
+  if (!btn) return;
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b===btn));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + btn.dataset.view).classList.add('active');
+});
+
+/* ---------------------------------------------------------------------
+   8. SAMPLE DATA
+--------------------------------------------------------------------- */
+const SAMPLE_JDS = {
+  "Data Scientist": "Python, SQL, Machine Learning, Statistics, Pandas, B.E./B.Tech in CSE, IT, AI & DS or related field, 0-2 years experience",
+  "Data Analyst": "SQL, Excel, Power BI, Python, Statistics, B.E./B.Tech or related field, 0-2 years experience",
+  "Java Developer": "Java, OOP, DSA, SQL, Git, B.E./B.Tech in CSE or IT, 1-3 years experience",
+  "Full Stack Developer": "HTML, CSS, JavaScript, React, Node.js, MongoDB, B.E./B.Tech or related field, 0-2 years experience"
+};
+
+const SAMPLE_RESUMES = `Name: Aditi Sharma
+B.Tech in Artificial Intelligence and Data Science, 1 year experience.
+Skills: Python, SQL, Machine Learning, Pandas, Scikit-learn, Statistics.
+Project: House Price Prediction using Machine Learning and Pandas.
+###
+Name: Rohan Verma
+B.E. Computer Science Engineering, 2 years experience.
+Skills: SQL, Excel, Power BI, Python, Data Visualization.
+Project: Sales Dashboard using Power BI and Excel.
+###
+Name: Karthik Iyer
+B.Tech IT, 2 years experience.
+Skills: Java, OOP, DSA, Git, SQL, Spring Boot.
+Project: Inventory Management System using Java and DSA.
+###
+Name: Priya Nair
+B.Tech Computer Science, 1 year experience.
+Skills: HTML, CSS, JavaScript, React, Node.js, MongoDB, Express.
+Project: Full Stack E-commerce App using React and MongoDB.
+###
+Name: Sanjay Menon
+B.Tech AI & DS, 0 years experience.
+Skills: Python, ML, Pandas, NumPy, Statistics, Scikit-learn.
+Project: Customer Churn Prediction using Machine Learning.
+###
+Name: Divya Krishnan
+B.Sc Computer Science, 3 years experience.
+Skills: SQL, Java, DSA, OOP, Git, JUnit.
+Project: Library Management System in Java.
+###
+Name: Farhan Ali
+B.Tech IT, 1 year experience.
+Skills: Excel, SQL, Power BI, Statistics, Python basics.
+Project: Regional Sales Analysis using Excel and Power BI.
+###
+Name: Meera Pillai
+B.Tech CSE, 0 years experience.
+Skills: HTML, CSS, JS, React, Node, MongoDB.
+Project: Portfolio Website and Task Manager App using React.
+###
+Name: Arjun Reddy
+Diploma in Mechanical Engineering, 2 years experience.
+Skills: AutoCAD, SolidWorks, Excel.
+Project: Machine Design project for automotive parts.
+###
+Name: Neha Gupta
+B.Tech Computer Science, 4 years experience.
+Skills: Python, Machine Learning, Deep Learning, TensorFlow, Statistics, Pandas, SQL.
+Project: Fraud Detection System using Deep Learning models.
+###
+Name: Vikram Singh
+B.E. Electronics, 1 year experience.
+Skills: Java, SQL, basic DSA, Git.
+Project: Student Result Portal using Java and MySQL.
+###
+Name: Ishita Rao
+B.Tech AI and Data Science, 2 years experience.
+Skills: SQL, Power BI, Excel, Python, Machine Learning, Statistics.
+Project: Marketing Analytics Dashboard using Power BI and SQL.`;
+
+document.getElementById('loadSampleSingle').addEventListener('click', () => {
+  document.getElementById('s-title').value = "Data Scientist";
+  document.getElementById('s-jd').value = SAMPLE_JDS["Data Scientist"];
+  document.getElementById('s-resumes').value = SAMPLE_RESUMES;
+});
+
+document.getElementById('loadSampleMulti').addEventListener('click', () => {
+  roleBlocksContainer.innerHTML = "";
+  Object.entries(SAMPLE_JDS).forEach(([title, jd]) => addRoleBlock(title, jd));
+  document.getElementById('m-resumes').value = SAMPLE_RESUMES;
+});
+
+/* ---------------------------------------------------------------------
+   9. FILE UPLOAD -> append into textarea as ### separated blocks
+--------------------------------------------------------------------- */
+function wireUpload(inputId, textareaId){
+  document.getElementById(inputId).addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const texts = await Promise.all(files.map(f => f.text()));
+    const ta = document.getElementById(textareaId);
+    const existing = ta.value.trim();
+    const joined = texts.join("\n###\n");
+    ta.value = existing ? existing + "\n###\n" + joined : joined;
+    e.target.value = "";
+  });
+}
+wireUpload('s-upload','s-resumes');
+wireUpload('m-upload','m-resumes');
+
+/* ---------------------------------------------------------------------
+   10. SINGLE-ROLE FLOW
+--------------------------------------------------------------------- */
+document.getElementById('clearSingle').addEventListener('click', () => {
+  ['s-title','s-jd','s-resumes'].forEach(id => document.getElementById(id).value = "");
+  document.getElementById('singleResults').innerHTML = "";
+});
+
+document.getElementById('analyzeSingle').addEventListener('click', () => {
+  const t0 = performance.now();
+  const title = document.getElementById('s-title').value.trim() || "Untitled Role";
+  const jdRaw = document.getElementById('s-jd').value;
+  const poolRaw = document.getElementById('s-resumes').value;
+  const minSuitable = parseFloat(document.getElementById('s-threshold').value) || 40;
+
+  if (!jdRaw.trim() || !poolRaw.trim()) {
+    alert("Please provide a Job Description and at least one resume.");
+    return;
+  }
+
+  const jd = parseJD(title, jdRaw);
+  const resumes = splitResumePool(poolRaw);
+  const results = resumes
+    .map(r => scoreResumeAgainstJD(r, jd, minSuitable))
+    .sort((a,b) => b.finalScore - a.finalScore);
+
+  const t1 = performance.now();
+  renderSingleResults(jd, results, t1 - t0, minSuitable);
+  upsertOpening(jd.title, resumes.length, "Single-Role Screening");
+});
+
+function renderSingleResults(jd, results, ms, minSuitable){
+  const container = document.getElementById('singleResults');
+  const rows = results.map((r, i) => resultRow(r, i, minSuitable, null)).join("");
+
+  container.innerHTML = `
+    <div class="card">
+      <p class="card-title">${escapeHtml(jd.title)} &mdash; Ranked Results</p>
+      <p class="card-note">${results.length} candidates compared against this JD only. Detected: ${jd.skills.length} skill${jd.skills.length===1?'':'s'}, education "${escapeHtml(jd.education)||'—'}", experience ${jd.experience.min}${jd.experience.max?('–'+jd.experience.max):'+'} years.</p>
+      <table>
+        <thead><tr>
+          <th>Rank</th><th>Candidate</th><th>Score</th><th>Status</th>
+        </tr></thead>
+        <tbody id="singleTbody">${rows}</tbody>
+      </table>
+      <div class="run-stats">
+        <span>Resumes analyzed: <b>${results.length}</b></span>
+        <span>Compute time: <b>${ms.toFixed(1)}ms</b></span>
+        <span>External API calls: <b>0</b></span>
+        <span>Network required: <b>No</b></span>
+      </div>
+    </div>
+  `;
+  wireDetailToggles('singleTbody');
+}
+
+/* ---------------------------------------------------------------------
+   11. MULTI-ROLE FLOW
+--------------------------------------------------------------------- */
+const roleBlocksContainer = document.getElementById('roleBlocks');
+let roleBlockId = 0;
+
+function addRoleBlock(title="", jd=""){
+  roleBlockId++;
+  const id = roleBlockId;
+  const div = document.createElement('div');
+  div.className = "role-block";
+  div.dataset.id = id;
+  div.innerHTML = `
+    <div class="role-block-head">
+      <span class="role-tag">ROLE ${id}</span>
+      <button class="btn danger remove-role">Remove</button>
+    </div>
+    <div class="field">
+      <label>Job Title</label>
+      <input type="text" class="role-title" value="${escapeHtml(title)}" placeholder="e.g. Java Developer">
+    </div>
+    <div class="field" style="margin-bottom:0;">
+      <label>Job Description</label>
+      <textarea class="role-jd" rows="2" placeholder="Java, OOP, DSA, SQL, Git, B.Tech, 1-3 years experience">${escapeHtml(jd)}</textarea>
+    </div>
+  `;
+  roleBlocksContainer.appendChild(div);
+  div.querySelector('.remove-role').addEventListener('click', () => div.remove());
+}
+document.getElementById('addRole').addEventListener('click', () => addRoleBlock());
+// seed with two empty roles to start
+addRoleBlock(); addRoleBlock();
+
+document.getElementById('clearMulti').addEventListener('click', () => {
+  roleBlocksContainer.innerHTML = "";
+  addRoleBlock(); addRoleBlock();
+  document.getElementById('m-resumes').value = "";
+  document.getElementById('multiResults').innerHTML = "";
+  document.getElementById('sortStage').classList.remove('active');
+});
+
+document.getElementById('analyzeMulti').addEventListener('click', () => {
+  const t0 = performance.now();
+  const roleEls = Array.from(roleBlocksContainer.querySelectorAll('.role-block'));
+  const jds = roleEls.map(el => {
+    const title = el.querySelector('.role-title').value.trim();
+    const jdRaw = el.querySelector('.role-jd').value.trim();
+    if (!title || !jdRaw) return null;
+    return parseJD(title, jdRaw);
+  }).filter(Boolean);
+
+  const poolRaw = document.getElementById('m-resumes').value;
+  const minAssign = parseFloat(document.getElementById('m-threshold').value) || 40;
+  const dualGap = parseFloat(document.getElementById('m-dualgap').value) || 8;
+
+  if (jds.length < 2) { alert("Please define at least two job roles."); return; }
+  if (!poolRaw.trim()) { alert("Please provide a mixed resume pool."); return; }
+
+  const resumes = splitResumePool(poolRaw);
+
+  const classified = resumes.map(resume => {
+    const perRole = jds.map(jd => scoreResumeAgainstJD(resume, jd, minAssign));
+    perRole.sort((a,b) => b.finalScore - a.finalScore);
+    const best = perRole[0];
+    const second = perRole[1];
+    const dualFit = second && (best.finalScore - second.finalScore) <= dualGap && best.finalScore >= minAssign;
+    const assigned = best.finalScore >= minAssign ? best.jd.title : null;
+    return { resume, perRole, best, dualFit, assigned };
+  });
+
+  const t1 = performance.now();
+
+  runSortAnimation(classified, jds, () => {
+    renderMultiResults(jds, classified, t1 - t0, minAssign);
+    upsertOpening(jds.map(j=>j.title).join(" + "), resumes.length, "Multi-Role Classification");
+    jds.forEach(jd => {
+      const count = classified.filter(c => c.assigned === jd.title).length;
+      upsertOpening(jd.title, count, "Multi-Role Classification");
+    });
+  });
+});
+
+/* ---- signature moment: chips physically sort into their role column ---- */
+function runSortAnimation(classified, jds, onDone){
+  const stage = document.getElementById('sortStage');
+  const track = document.getElementById('sortTrack');
+  const cols = document.getElementById('sortColumns');
+  stage.classList.add('active');
+
+  const colTitles = jds.map(j=>j.title).concat(["Not Suitable"]);
+  cols.innerHTML = colTitles.map(t => `<div class="sort-col">${escapeHtml(t)}</div>`).join("");
+
+  // clear old chips
+  track.querySelectorAll('.chip').forEach(c => c.remove());
+
+  const trackWidth = track.clientWidth || 800;
+  const colWidth = trackWidth / colTitles.length;
+  const n = classified.length;
+  const shown = classified.slice(0, Math.min(n, 40)); // cap chips for very large pools
+
+  shown.forEach((c, i) => {
+    const chip = document.createElement('div');
+    chip.className = "chip";
+    chip.textContent = (c.resume.name || "?").trim().charAt(0).toUpperCase();
+    chip.style.left = (Math.random() * (trackWidth - 30)) + "px";
+    chip.style.top = "0px";
+    chip.style.background = "#14181F";
+    track.appendChild(chip);
+
+    const colIndex = c.assigned ? jds.findIndex(j => j.title === c.assigned) : jds.length;
+    const targetLeft = colIndex * colWidth + colWidth/2 - 13;
+
+    setTimeout(() => {
+      chip.style.top = "72px";
+      chip.style.left = targetLeft + "px";
+      chip.style.background = c.assigned ? "#1F7A6C" : "#8A90A0";
+    }, 60 + i * 22);
+  });
+
+  const totalDelay = 60 + shown.length * 22 + 1150;
+  setTimeout(() => { onDone(); }, Math.min(totalDelay, 2600));
+}
+
+function renderMultiResults(jds, classified, ms, minAssign){
+  const container = document.getElementById('multiResults');
+  let html = "";
+
+  jds.forEach(jd => {
+    const group = classified
+      .filter(c => c.assigned === jd.title)
+      .sort((a,b) => b.best.finalScore - a.best.finalScore);
+    html += `
+      <div class="group">
+        <div class="group-head"><h3>${escapeHtml(jd.title)}</h3><span class="group-count">${group.length} candidate${group.length===1?'':'s'}</span></div>
+        ${group.length ? `<table><tbody id="grp-${cssSafe(jd.title)}">
+          ${group.map((c,i) => resultRow(c.best, i, minAssign, {allRoles:c.perRole, dualFit:c.dualFit})).join("")}
+        </tbody></table>` : `<p class="hint">No candidates matched this role above the threshold.</p>`}
+      </div>
+    `;
+  });
+
+  const unsuitable = classified.filter(c => !c.assigned).sort((a,b)=>b.best.finalScore - a.best.finalScore);
+  html += `
+    <div class="group unsuitable">
+      <div class="group-head"><h3>Not Suitable for Current Openings</h3><span class="group-count">${unsuitable.length} candidate${unsuitable.length===1?'':'s'}</span></div>
+      ${unsuitable.length ? `<table><tbody>
+        ${unsuitable.map(c => `<tr><td>${escapeHtml(c.resume.name)}</td><td class="hint">Highest score: ${c.best.finalScore}% (${escapeHtml(c.best.jd.title)})</td></tr>`).join("")}
+      </tbody></table>` : `<p class="hint">Every candidate met the threshold for at least one role.</p>`}
+    </div>
+  `;
+
+  html += `
+    <div class="run-stats">
+      <span>Resumes analyzed: <b>${classified.length}</b></span>
+      <span>Roles compared per resume: <b>${jds.length}</b></span>
+      <span>Total comparisons: <b>${classified.length * jds.length}</b></span>
+      <span>Compute time: <b>${ms.toFixed(1)}ms</b></span>
+      <span>External API calls: <b>0</b></span>
+    </div>
+  `;
+
+  container.innerHTML = html;
+  jds.forEach(jd => wireDetailToggles('grp-' + cssSafe(jd.title)));
+}
+
+function cssSafe(s){ return s.replace(/[^a-z0-9]/gi,'_'); }
+
+/* ---------------------------------------------------------------------
+   12. SHARED ROW / DETAIL RENDERING
+--------------------------------------------------------------------- */
+let rowCounter = 0;
+
+function resultRow(r, index, minSuitable, multiExtra){
+  rowCounter++;
+  const rid = "row" + rowCounter;
+  const dualBadge = multiExtra && multiExtra.dualFit
+    ? `<span class="dual-flag">DUAL FIT</span>` : "";
+
+  const mainRow = `
+    <tr class="cand-row" data-target="${rid}">
+      <td class="rank-num">${index+1}</td>
+      <td>${escapeHtml(r.resume.name)}${dualBadge}</td>
+      <td><span class="score-chip ${statusBg(r.statusClass)}">${r.finalScore}%</span></td>
+      <td><span class="status-pill ${r.statusClass}">${r.status}</span></td>
+    </tr>
+  `;
+
+  const matchedHtml = r.matchedSkills.length
+    ? r.matchedSkills.map(s => `<span class="skill-tag skill-yes">${escapeHtml(s.raw)} ✓</span>`).join("")
+    : `<span class="hint">None</span>`;
+  const missingHtml = r.missingSkills.length
+    ? r.missingSkills.map(s => `<span class="skill-tag skill-no">${escapeHtml(s.raw)} ✗</span>`).join("")
+    : `<span class="hint">None</span>`;
+
+  let roleScoresHtml = "";
+  if (multiExtra) {
+    roleScoresHtml = `
+      <div>
+        <p class="card-title" style="font-size:13px;">All Role Scores</p>
+        <div class="role-scores">
+          ${multiExtra.allRoles.map(ar => `
+            <div class="role-score-line ${ar===r?'best':''}">
+              <span>${escapeHtml(ar.jd.title)}${ar===r?' ← Best Match':''}</span>
+              <span>${ar.finalScore}%</span>
+            </div>`).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  const detailRow = `
+    <tr class="detail" id="${rid}">
+      <td colspan="4">
+        <div class="detail-inner">
+          <div class="detail-grid">
+            <div>
+              <p class="card-title" style="font-size:13px;">Matched Skills</p>
+              <div style="margin-bottom:12px;">${matchedHtml}</div>
+              <p class="card-title" style="font-size:13px;">Missing Skills</p>
+              <div>${missingHtml}</div>
+            </div>
+            <div>
+              <div class="check-row"><span class="check-icon ${r.eduMatch?'yes':'no'}">${r.eduMatch?'✓':'✗'}</span> Education: ${r.eduMatch?'Matched':'Not matched'}</div>
+              <div class="check-row"><span class="check-icon ${r.expMatch?'yes':'no'}">${r.expMatch?'✓':'✗'}</span> Experience: ${escapeHtml(r.expLabel)}</div>
+              <div class="check-row"><span class="check-icon ${r.projectMatch?'yes':'no'}">${r.projectMatch?'✓':'✗'}</span> Relevant Project: ${r.projectMatch?'Matched':'Not clearly matched'}</div>
+              ${roleScoresHtml}
+              <div class="recommend-box">${recommendationText(r, minSuitable)}</div>
+            </div>
+          </div>
+        </div>
+      </td>
+    </tr>
+  `;
+
+  return mainRow + detailRow;
+}
+
+function statusBg(cls){
+  return cls; // reuse same class for chip coloring
+}
+
+function wireDetailToggles(tbodyId){
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  tbody.querySelectorAll('tr.cand-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const target = document.getElementById(row.dataset.target);
+      target.classList.toggle('open');
+    });
+  });
+}
+
+/* ---------------------------------------------------------------------
+   INIT
+--------------------------------------------------------------------- */
+renderDashboard();
+</script>
+</body>
+</html>
