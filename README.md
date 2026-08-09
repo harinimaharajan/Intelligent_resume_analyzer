@@ -7,6 +7,9 @@ HTML/JavaScript application.
 **Live demo:** open `index.html` in any browser. No install, no server, no
 internet connection required.
 
+## Demo Video
+🎥 [Watch the Intelligent Resume Analyzer Demo](https://drive.google.com/file/d/1YeWsNjzsCdG_uSDJZxUEiqH8W5av5zTZ/view?usp=sharing)
+
 ---
 
 ## Compliance with contest rules
